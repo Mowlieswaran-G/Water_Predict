@@ -80,7 +80,7 @@ WardWater resolves these challenges by introducing a **Truth-in-Data governance 
                                             ▼
                     ┌───────────────────────────────────────────────┐
                     │            Multi-Dataset Ingestion            │
-                    │   Cleaned CGWB  •  Raw Chemistry  •  ULB Wards │
+                    │   Cleaned CGWB  •  Raw Chemistry  •  ULB Wards│
                     └───────────────────────┬───────────────────────┘
                                             │
                                             ▼

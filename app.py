@@ -49,7 +49,12 @@ logger = logging.getLogger("app")
 # ---------------------------------------------------------------------------
 # Flask setup
 # ---------------------------------------------------------------------------
-app = Flask(__name__)
+_STATIC_DIR = (
+    os.path.join(os.path.dirname(__file__), "public", "static")
+    if os.path.isdir(os.path.join(os.path.dirname(__file__), "public", "static"))
+    else os.path.join(os.path.dirname(__file__), "static")
+)
+app = Flask(__name__, static_folder=_STATIC_DIR, static_url_path="/static")
 app.secret_key = os.environ.get("SECRET_KEY", "wwqr-dev-secret-change-in-prod")
 
 # Custom Jinja2 filters

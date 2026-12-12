@@ -1,0 +1,12 @@
+.pytest_cache/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+outputs/
+tests/
+.vscode/
+.idea/
+Dockerfile
+docker-compose.yml
+Procfile
+render.yaml

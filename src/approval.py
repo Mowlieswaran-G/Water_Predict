@@ -3,8 +3,9 @@ approval.py
 ===========
 Manage the human approval workflow for generated reports.
 
-Stores report status in a local SQLite database so approvals
-persist across application restarts.
+Stores report status in PostgreSQL (via DATABASE_URL) or a local SQLite
+database (outputs/reports.db locally, /tmp/reports.db on Vercel) so
+approvals persist across application restarts.
 
 Approval states:
     DRAFT              – newly created, awaiting human review
@@ -16,31 +17,30 @@ Approval states:
 from __future__ import annotations
 import json
 import logging
-import os
-import sqlite3
 from datetime import datetime
+
+from src import db
 
 logger = logging.getLogger(__name__)
 
-# Database file location (in the outputs/ directory)
-_BASE_DIR = os.path.dirname(os.path.dirname(__file__))
-DB_PATH = os.path.join(_BASE_DIR, "outputs", "reports.db")
+# Fallback SQLite file location
+DB_PATH = db.get_default_sqlite_path()
 
 
 # ---------------------------------------------------------------------------
 # Database setup
 # ---------------------------------------------------------------------------
 
-def _get_connection() -> sqlite3.Connection:
-    """Return an open SQLite connection, creating the DB if needed."""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    _create_tables(conn)
-    return conn
+def _get_connection() -> db.CompatConnection:
+    """Return an open database connection, creating the tables if needed."""
+    return db.get_connection(
+        sqlite_path=DB_PATH,
+        init_fn=_create_tables,
+        init_key="reports",
+    )
 
 
-def _create_tables(conn: sqlite3.Connection) -> None:
+def _create_tables(conn: db.CompatConnection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS reports (
             report_id       TEXT PRIMARY KEY,
@@ -210,10 +210,10 @@ def get_approval_stats() -> dict:
         """)
         row = cur.fetchone()
         return {
-            "drafts": row["drafts"] or 0,
-            "approved": row["approved"] or 0,
-            "rejected": row["rejected"] or 0,
-            "total": row["total"] or 0,
+            "drafts": int(row["drafts"] or 0),
+            "approved": int(row["approved"] or 0),
+            "rejected": int(row["rejected"] or 0),
+            "total": int(row["total"] or 0),
         }
     finally:
         conn.close()

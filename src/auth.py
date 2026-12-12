@@ -9,20 +9,20 @@ Provides secure role-based access for:
 - CGWB Hydrologists
 - Public Citizens and Researchers
 
-Stores users with salted password hashes in SQLite (outputs/reports.db).
+Stores users with salted password hashes in PostgreSQL (via DATABASE_URL)
+or SQLite (outputs/reports.db locally, /tmp/reports.db on Vercel).
 """
 
 from __future__ import annotations
 import logging
-import os
-import sqlite3
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from src import db
+
 logger = logging.getLogger(__name__)
 
-_BASE_DIR = os.path.dirname(os.path.dirname(__file__))
-DB_PATH = os.path.join(_BASE_DIR, "outputs", "reports.db")
+DB_PATH = db.get_default_sqlite_path()
 
 AVAILABLE_ROLES = [
     "Environmental Officer",
@@ -67,16 +67,16 @@ DEFAULT_USERS = [
 ]
 
 
-def _get_connection() -> sqlite3.Connection:
-    """Return an open SQLite connection with users table initialized."""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    _create_tables(conn)
-    return conn
+def _get_connection() -> db.CompatConnection:
+    """Return an open database connection with users table initialized."""
+    return db.get_connection(
+        sqlite_path=DB_PATH,
+        init_fn=_create_tables,
+        init_key="users",
+    )
 
 
-def _create_tables(conn: sqlite3.Connection) -> None:
+def _create_tables(conn: db.CompatConnection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
             username        TEXT PRIMARY KEY,
@@ -92,20 +92,21 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     _seed_default_users(conn)
 
 
-def _seed_default_users(conn: sqlite3.Connection) -> None:
+def _seed_default_users(conn: db.CompatConnection) -> None:
     """Seed initial demo accounts if table is empty."""
     cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM users")
-    count = cursor.fetchone()[0]
+    cursor.execute("SELECT COUNT(*) AS count FROM users")
+    count = cursor.fetchone()["count"]
     if count == 0:
-        logger.info("Seeding default authentication accounts into SQLite...")
+        logger.info("Seeding default authentication accounts...")
         for u in DEFAULT_USERS:
             pwd_hash = generate_password_hash(u["password"], method="pbkdf2:sha256")
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             cursor.execute("""
-                INSERT OR IGNORE INTO users
+                INSERT INTO users
                     (username, password_hash, full_name, role, department, email, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (username) DO NOTHING
             """, (
                 u["username"],
                 pwd_hash,
