@@ -4,16 +4,17 @@
 
 WardWater is an intelligent web-based environmental inspection and telemetry platform that empowers citizens, municipal inspectors, senior hydrologists, and environmental regulatory officers to audit groundwater safety. Users can query water records across 31 Tamil Nadu districts and Urban Local Bodies (ULBs), inspect 41 chemical and physical parameters against **BIS IS 10500:2012** and **WHO** standards, normalize units transparently, track sample age with automatic historical warnings, and execute regulatory approval workflows before publishing official reports.
 
-The application is built with **Python 3.11, Flask 3.0, Gunicorn, Pandas, SQLite3, Plotly, Chart.js, FPDF2, and Docker**, featuring a modern **Revenlo SaaS Design System** with native Dark and Light modes, a white-theme authentication portal, and seamless deployment on **Render Cloud**.
+The application is built with **Python 3.11+, Flask 3.0+, PostgreSQL (Supabase) / SQLite3, Pandas, Plotly, Chart.js, FPDF2, and Docker**, featuring a modern **Revenlo SaaS Design System** with native Dark and Light modes, a white-theme authentication portal, and serverless deployment on **Vercel** with permanent PostgreSQL persistence.
 
-🔗 **Live App:** [ward-water-quality-reporter.onrender.com](https://ward-water-quality-reporter.onrender.com)  
+🔗 **Live App:** [predictwater.vercel.app](https://predictwater.vercel.app)  
 📂 **Repository:** [github.com/Mowlieswaran-G/Water_Predict](https://github.com/Mowlieswaran-G/Water_Predict)
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.0+-000000?style=for-the-badge&logo=flask&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-Live-000000?style=for-the-badge&logo=vercel&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Render](https://img.shields.io/badge/Render-Live-46E3B7?style=for-the-badge&logo=render&logoColor=white)
-![Pytest](https://img.shields.io/badge/Pytest-88%20Passed-44cc11?style=for-the-badge&logo=pytest&logoColor=white)
+![Pytest](https://img.shields.io/badge/Pytest-99%20Passed-44cc11?style=for-the-badge&logo=pytest&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)
@@ -179,7 +180,7 @@ Executive user interface featuring:
                                        ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                       Data Storage & Governance Layer                       │
-│    data/*.csv (Cleaned, Raw, ULBs)  •  outputs/reports.db (SQLite Audit)   │
+│    data/*.csv (Cleaned, Raw, ULBs)  •  PostgreSQL (Prod) / SQLite (Local)   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -317,7 +318,7 @@ to Public    Internal Audit
 ```
 
 1. **Mandatory Human Sign-off**: Reports are created in **DRAFT** status and are never published automatically.
-2. **SQLite Audit Trail** (`outputs/reports.db`): Stores report ID, reviewer username, approval timestamp, and compliance decisions.
+2. **Persistent Governance Audit Trail** (PostgreSQL via `DATABASE_URL` in production, or `outputs/reports.db` locally): Stores report ID, reviewer username, approval timestamp, and compliance decisions.
 3. **Public Accountability**: Once approved, reports become discoverable by citizens and researchers with verified sign-off badges.
 
 ---
@@ -350,11 +351,13 @@ Approval Status: Approved for Public Release (Reviewed by: Dr. Rajesh Kannan, En
 Water_Predict/
 │
 ├── app.py                            → Main Flask application & routing controller
+├── vercel.json                       → Vercel serverless function bundle exclusions
+├── .vercelignore                     → Vercel upload exclusions
 ├── Dockerfile                        → Production Docker container specification
 ├── docker-compose.yml                → Docker Compose orchestration & live volume mounts
 ├── render.yaml                       → Cloud deployment blueprint for Render
 ├── Procfile                          → Cloud WSGI process definition
-├── requirements.txt                  → Python package specifications
+├── requirements.txt                  → Python package specifications (incl. psycopg[binary])
 ├── README.md                         → Comprehensive documentation
 ├── .gitignore                        → Git version control exclusions
 │
@@ -366,10 +369,11 @@ Water_Predict/
 ├── src/                              → Core Python analytical modules
 │   ├── __init__.py
 │   ├── analysis.py                   → Search query executor & parameter analytics
-│   ├── approval.py                   → SQLite approval workflow & audit trail engine
+│   ├── approval.py                   → Persistent approval workflow & audit trail engine
 │   ├── auth.py                       → User authentication & Role-Based Access Control
 │   ├── data_loader.py                → CSV ingestion & column schema inspector
 │   ├── date_utils.py                 → Dynamic sample age & historical label parser
+│   ├── db.py                         → Unified PostgreSQL (psycopg3) & SQLite adapter
 │   ├── filtering.py                  → Multi-dimensional parameter & date filters
 │   ├── normalization.py              → Safe unit conversion (mg/L ↔ µg/L)
 │   ├── report_generator.py           → Draft report builder & automated PDF engine
@@ -377,13 +381,17 @@ Water_Predict/
 │   ├── validation.py                 → Input sanitation & schema guardrails
 │   └── water_standards.py            → BIS IS 10500:2012 & WHO chemical bounds
 │
-├── static/                           → Web presentation assets
-│   ├── css/
-│   │   └── style.css                 → Revenlo SaaS stylesheet & Dark/Light tokens
-│   ├── js/
-│   │   └── app.js                    → Dynamic UI filtering, charts & search logic
-│   └── img/
-│       └── login_showcase.jpg        → Full-bleed cosmic water visual for auth portal
+├── public/
+│   └── static/                       → Web presentation assets (served via Vercel CDN)
+│       ├── css/
+│       │   └── style.css             → Revenlo SaaS stylesheet & Dark/Light tokens
+│       ├── js/
+│       │   └── app.js                → Dynamic UI filtering, charts & search logic
+│       └── img/
+│           └── login_showcase.jpg    → Full-bleed cosmic water visual for auth portal
+│
+├── scripts/
+│   └── migrate_sqlite_to_postgres.py → One-time SQLite-to-PostgreSQL migration utility
 │
 ├── templates/                        → Jinja2 HTML templates
 │   ├── base.html                     → App shell with sidebar, topbar & theme switchers
@@ -400,11 +408,12 @@ Water_Predict/
 │       ├── hydrologist.html          → Senior Hydrologist telemetry dashboard
 │       └── citizen.html              → Public Citizen inquiry & search portal
 │
-├── tests/                            → Automated Pytest test suite (88 tests)
+├── tests/                            → Automated Pytest test suite (99 tests)
 │   ├── __init__.py
 │   ├── test_auth.py                  → Authentication, PBKDF2 & RBAC tests
 │   ├── test_datasets_integration.py  → 3-dataset schema & loader tests
 │   ├── test_dates.py                 → Date parsing & historical age computation tests
+│   ├── test_db.py                    → PostgreSQL/SQLite adapter, Vercel & migration tests
 │   ├── test_normalization.py         → Unit conversion & parameter guardrail tests
 │   ├── test_scenarios.py             → Hackathon TC1–TC4 integration tests
 │   └── test_validation.py            → Column schema & input sanitation tests
@@ -424,24 +433,25 @@ Water_Predict/
 <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"/>
 <img src="https://img.shields.io/badge/Gunicorn-499848?style=flat-square&logo=gunicorn&logoColor=white" alt="Gunicorn"/>
 <img src="https://img.shields.io/badge/Pandas-150458?style=flat-square&logo=pandas&logoColor=white" alt="Pandas"/>
+<img src="https://img.shields.io/badge/PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL"/>
 <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite"/>
 <img src="https://img.shields.io/badge/Plotly-3F4F75?style=flat-square&logo=plotly&logoColor=white" alt="Plotly"/>
 <img src="https://img.shields.io/badge/Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="Pytest"/>
-<img src="https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=white" alt="Render"/>
+<img src="https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel"/>
 </p>
 
 | Layer | Technology | Details |
 |---|---|---|
 | **Programming Language** | Python 3.11+ | High-performance data processing & backend logic |
 | **Web Framework** | Flask 3.0+ | RESTful routing, template engine, and request handling |
-| **WSGI Server** | Gunicorn 26.2+ | Production WSGI HTTP server with multi-worker concurrency |
+| **WSGI / Runtime** | Vercel Python & Gunicorn | Serverless Python functions on Vercel; Gunicorn for Docker/Render |
 | **Data Engine** | Pandas & NumPy | High-performance CSV parsing, filtering & statistics |
-| **Governance Database** | SQLite3 | Local ACID-compliant database for user accounts & audit trails |
+| **Governance Database** | PostgreSQL (`psycopg3`) & SQLite3 | Permanent Supabase PostgreSQL in production; local SQLite3 fallback |
 | **Visual Charts** | Plotly & Chart.js | Parameter distribution charts and trend visualizations |
 | **Document Generation** | FPDF2 | Automated regulatory compliance PDF exports |
 | **Containerization** | Docker & Docker Compose | Portable container deployment across cloud hosts |
-| **Testing Engine** | Pytest 9.1+ | 88 automated unit, schema, and integration tests |
-| **Cloud Host** | Render | Production Docker container web service |
+| **Testing Engine** | Pytest 9.1+ | 99 automated unit, schema, database, and integration tests |
+| **Cloud Host** | Vercel (+ Supabase) | Production serverless app with global CDN & permanent Postgres |
 
 ---
 
@@ -511,31 +521,45 @@ docker compose logs -f web
 <a id="deployment"></a>
 ## 🌐 Deployment
 
-WardWater is optimized for automated deployment on **Render Cloud** using the included `Dockerfile` and `render.yaml` blueprint.
+WardWater is deployed on **Vercel** with permanent **Supabase PostgreSQL** storage (and also includes `Dockerfile` / `render.yaml` for container deployments).
 
 ```
 GitHub Repository (Mowlieswaran-G/Water_Predict)
                      │
                      ▼
-             Render Cloud Build
+           Vercel Serverless Build
+    (app.py Python Runtime + public/static CDN)
                      │
                      ▼
-          Docker Container Build
-   (Python 3.11-slim, Ingest Datasets, Gunicorn)
+       Supabase PostgreSQL (Transaction Pooler)
+        (Permanent users & reports storage)
                      │
                      ▼
-         Healthcheck at /healthz (200 OK)
+   Healthcheck at /healthz (database: postgres, persistent: true)
                      │
                      ▼
         Live Production Web Service
-   ward-water-quality-reporter.onrender.com
+           predictwater.vercel.app
 ```
 
-### Automated Render Deployment:
-1. Fork or push to your GitHub account.
-2. Sign in to [dashboard.render.com](https://dashboard.render.com/).
-3. Click **New +** → **Blueprint** → Select `Water_Predict`.
-4. Render automatically reads [`render.yaml`](./render.yaml), configures the container, verifies the `/healthz` endpoint, and deploys.
+### Vercel + Supabase PostgreSQL Deployment:
+1. Create a PostgreSQL project on [Supabase](https://supabase.com/) and copy the **Transaction pooler** URI (`port 6543`, IPv4-compatible for Vercel) with `?sslmode=require`.
+2. *(Optional)* Migrate any existing local `outputs/reports.db` records to PostgreSQL:
+   ```powershell
+   $env:DATABASE_URL = "postgresql://...pooler.supabase.com:6543/postgres?sslmode=require"
+   python scripts/migrate_sqlite_to_postgres.py
+   ```
+3. Import `Mowlieswaran-G/Water_Predict` into [Vercel](https://vercel.com/new) (Vercel auto-detects `app.py`, serves `public/static/` via CDN, and applies [`vercel.json`](./vercel.json)).
+4. Set Environment Variables in Vercel:
+   - `DATABASE_URL`: Supabase Transaction pooler URI
+   - `SECRET_KEY`: Random production session secret
+   - `FLASK_DEBUG`: `false`
+5. Verify `/healthz` returns `{"database":"postgres","persistent":true,"status":"healthy"}`.
+
+### Alternative Docker / Render Deployment:
+1. Sign in to [dashboard.render.com](https://dashboard.render.com/).
+2. Click **New +** → **Blueprint** → Select `Water_Predict`.
+3. Render reads [`render.yaml`](./render.yaml), builds the Docker container, and runs Gunicorn.
 
 ---
 
@@ -567,13 +591,14 @@ The platform features the **Revenlo SaaS Design System**:
 ## 🧩 Core Components
 
 - **`app.py`** — Main Flask controller: handles routing, session management, REST API endpoints, search execution, and export routes.
-- **`src/auth.py`** — User authentication engine: SQLite user management, salted PBKDF2 password hashing, and role verification.
+- **`src/db.py`** — Dual-backend database adapter: connects to PostgreSQL (`psycopg3` with `prepare_threshold=None` for PgBouncer compatibility) via `DATABASE_URL`/`POSTGRES_URL`, enforces permanent storage on Vercel, and falls back to local SQLite in development.
+- **`src/auth.py`** — User authentication engine: PostgreSQL/SQLite user management, salted PBKDF2 password hashing, and role verification.
 - **`src/data_loader.py`** — Data ingestion engine: loads Cleaned CSV, Raw CSV, and ULB directory with dynamic column type identification.
 - **`src/validation.py`** — Guardrail engine: validates district and station existence, parameter availability, and ward matching.
 - **`src/date_utils.py`** — Temporal analysis engine: parses ISO dates and computes dynamic sample age against system time.
 - **`src/normalization.py`** — Scientific unit normalization: converts mg/L ↔ µg/L while protecting dimensionless metrics.
 - **`src/water_standards.py`** — Official water limits: stores BIS IS 10500:2012 and WHO permissible chemical boundaries.
-- **`src/approval.py`** — Regulatory governance engine: manages draft creation, officer review, and SQLite audit logging.
+- **`src/approval.py`** — Regulatory governance engine: manages draft creation, officer review, and persistent audit logging.
 - **`src/report_generator.py`** — Document builder: compiles report metadata and generates downloadable PDF reports.
 
 ---
@@ -582,7 +607,8 @@ The platform features the **Revenlo SaaS Design System**:
 ## 🔐 Security Considerations
 
 - **Salted Password Hashing**: Passwords are never stored in plaintext; hashed using PBKDF2-SHA256 with cryptographically secure salts.
-- **SQL Injection Prevention**: All SQLite queries use parameterized SQL bindings (`?`).
+- **SQL Injection Prevention**: All PostgreSQL and SQLite queries use parameterized SQL bindings.
+- **Strict Production Persistence**: On Vercel, `src/db.py` refuses to silently fall back to ephemeral `/tmp` storage unless explicitly opted in, ensuring governance records require a persistent `DATABASE_URL`.
 - **No In-Memory Secret Commits**: Sensitive session secrets are configured through environment variables (`SECRET_KEY`).
 - **Input Sanitization**: All user query inputs are stripped of leading/trailing whitespace and validated against official dataset profiles.
 
@@ -606,7 +632,7 @@ The platform features the **Revenlo SaaS Design System**:
 - **Historical Honesty** — Transparently warns users when samples are old (>365 days).
 - **Spatial Accountability** — Clearly separates regional aquifer monitoring wells from municipal piped tap water.
 - **Human Oversight** — Prevents automated publication of regulatory reports without officer review.
-- **Turnkey Cloud Deployment** — Production-ready Docker container with instant Render deployment.
+- **Turnkey Cloud Deployment** — Serverless deployment on Vercel with Supabase PostgreSQL persistence, plus production Docker/Render support.
 
 ---
 
@@ -633,7 +659,7 @@ The platform features the **Revenlo SaaS Design System**:
 <a id="testing-strategy"></a>
 ## 🧪 Testing Strategy
 
-The automated test suite in `tests/` contains **88 unit and integration tests** executing via Pytest:
+The automated test suite in `tests/` contains **99 unit and integration tests** executing via Pytest:
 
 ```powershell
 python -m pytest -v
@@ -643,6 +669,7 @@ python -m pytest -v
 - **`tests/test_auth.py` (9 tests)** — User registration, PBKDF2 hashing, role assignment, login session handling.
 - **`tests/test_datasets_integration.py` (4 tests)** — Schema verification across all 3 integrated datasets.
 - **`tests/test_dates.py` (18 tests)** — Dynamic sample age computation, leap years, historical sample labeling.
+- **`tests/test_db.py` (11 tests)** — `DATABASE_URL` normalization, Vercel permanent DB enforcement, PgBouncer `prepare_threshold=None`, SQLite-to-Postgres migration helper, and `/healthz` + static asset checks.
 - **`tests/test_normalization.py` (12 tests)** — Unit conversions (mg/L ↔ µg/L), non-concentration unit protections.
 - **`tests/test_scenarios.py` (19 tests)** — Hackathon verification scenarios:
   - **TC1**: Ward selection shows *Unverified Match* without false piped water claims.
@@ -661,10 +688,11 @@ python -m pytest -v
 | **Project Type** | Environmental Intelligence & Groundwater Governance Platform |
 | **Dataset Source** | Central Ground Water Board (CGWB), Government of India |
 | **Records Integrated** | 1,189 Cleaned Records • 1,223 Raw Records • 25 ULBs |
-| **Framework** | Flask 3.0+ / Gunicorn WSGI |
+| **Framework** | Flask 3.0+ / Vercel Python Serverless |
+| **Database** | PostgreSQL (Supabase) in Prod / SQLite3 Local |
 | **Interface** | Revenlo SaaS (Dark & Light Modes) |
-| **Test Suite** | 88 Passed Tests (100% Pass Rate) |
-| **Live Deployment** | [ward-water-quality-reporter.onrender.com](https://ward-water-quality-reporter.onrender.com) |
+| **Test Suite** | 99 Passed Tests (100% Pass Rate) |
+| **Live Deployment** | [predictwater.vercel.app](https://predictwater.vercel.app) |
 | **Status** | Production Ready / Deployed Working Platform |
 
 ---
@@ -738,7 +766,7 @@ Before making domestic, municipal, or industrial drinking water safety decisions
 
 - **GitHub**: [@Mowlieswaran-G](https://github.com/Mowlieswaran-G)
 - **Repository**: [Mowlieswaran-G/Water_Predict](https://github.com/Mowlieswaran-G/Water_Predict)
-- **Live Deployment**: [ward-water-quality-reporter.onrender.com](https://ward-water-quality-reporter.onrender.com)
+- **Live Deployment**: [predictwater.vercel.app](https://predictwater.vercel.app)
 
 ---
 
