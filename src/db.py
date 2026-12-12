@@ -131,13 +131,25 @@ def get_connection(
         import psycopg
         from psycopg.rows import dict_row
 
-        raw_conn = psycopg.connect(pg_url, row_factory=dict_row)
+        raw_conn = psycopg.connect(
+            pg_url,
+            row_factory=dict_row,
+            connect_timeout=10,
+            prepare_threshold=None,
+        )
         conn = CompatConnection(raw_conn, "postgres")
         cache_key = f"pg:{init_key}:{pg_url}"
         if init_fn is not None and cache_key not in _INITIALIZED_TARGETS:
             init_fn(conn)
             _INITIALIZED_TARGETS.add(cache_key)
         return conn
+
+    if os.environ.get("VERCEL") and os.environ.get("ALLOW_EPHEMERAL_SQLITE") != "1":
+        raise RuntimeError(
+            "Permanent database required on Vercel: set DATABASE_URL (or POSTGRES_URL) "
+            "to a PostgreSQL connection string (e.g., Neon or Supabase). "
+            "Vercel's local filesystem is ephemeral and cannot persist SQLite permanently."
+        )
 
     db_path = sqlite_path or get_default_sqlite_path()
     db_dir = os.path.dirname(db_path)

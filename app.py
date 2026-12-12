@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from src import (
     data_loader,
+    db,
     validation,
     filtering,
     date_utils,
@@ -751,7 +752,13 @@ def api_dataset_info():
 @app.route("/healthz")
 def healthz():
     """Lightweight cloud healthcheck endpoint."""
-    return jsonify({"status": "healthy", "service": "ward-water-quality-reporter"}), 200
+    is_pg = db.is_postgres()
+    return jsonify({
+        "status": "healthy",
+        "service": "ward-water-quality-reporter",
+        "database": "postgres" if is_pg else "sqlite",
+        "persistent": is_pg or not bool(os.environ.get("VERCEL")),
+    }), 200
 
 
 # ---------------------------------------------------------------------------
